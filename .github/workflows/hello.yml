@@ -1,0 +1,20 @@
+name: Hello CI
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+
+  jobs:
+    hello:
+      runs-on: ubuntu-latest
+
+      steps:
+        - name: Print message
+          run: echo "Hello from Github Actions"
+
+        - name: Print branches 
+          run: echo "Branch: ${{ github.ref }}"
+
+        - name: Print commit
+          run: echo "Commit: ${{ github.sha }}"
