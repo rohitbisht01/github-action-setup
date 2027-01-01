@@ -114,6 +114,7 @@ jobs:
           path: .next/
           if-no-files-found: error
           retention-days: 7
+          include-hidden-files: true
 
   # =========================================
   # Stage 3: Deploy application
