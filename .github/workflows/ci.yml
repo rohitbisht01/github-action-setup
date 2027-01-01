@@ -1,6 +1,6 @@
 name: Frontend CI
 
-# Run CI when a PR targets master or code is pushed to master.
+# Trigger workflow on PRs targeting master and pushes to master.
 on:
   pull_request:
     branches: [master]
@@ -8,25 +8,24 @@ on:
   push:
     branches: [master]
 
-# Give the workflow read-only access to repository contents.
+# Restrict workflow permissions.
 permissions:
   contents: read
 
 jobs:
-  # -----------------------------------------
+  # =========================================
   # Stage 1: Validate code
-  # -----------------------------------------
+  # =========================================
   validate:
     name: Code Validation
     runs-on: ubuntu-latest
 
     steps:
-      # Download repository code onto the runner.
+      # Checkout repository code.
       - name: Checkout
         uses: actions/checkout@v4
 
-      # Configure Node.js and cache npm dependencies.
-      # The lockfile is used to identify dependency changes.
+      # Configure Node.js and npm dependency caching.
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
@@ -34,15 +33,15 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
 
-      # Install exact dependency versions from package-lock.json.
+      # Install dependencies using the lockfile.
       - name: Install dependencies
         run: npm ci
 
-      # Check code quality.
+      # Run lint checks.
       - name: Lint
         run: npm run lint
 
-      # Check TypeScript errors without generating output.
+      # Run TypeScript checks.
       - name: Type check
         run: npm run typecheck
 
@@ -50,22 +49,20 @@ jobs:
       - name: Unit tests
         run: npm test
 
-  # -----------------------------------------
+  # =========================================
   # Stage 2: Build application
-  # Runs only when validation succeeds.
-  # -----------------------------------------
+  # =========================================
   build:
     name: Production Build
     runs-on: ubuntu-latest
     needs: validate
 
     steps:
-      # Every job gets a fresh runner.
-      # Checkout is required again.
+      # Each job gets a fresh runner.
       - name: Checkout
         uses: actions/checkout@v4
 
-      # Configure Node.js and restore dependency cache.
+      # Configure Node.js and npm caching.
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
@@ -73,32 +70,43 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
 
-      # Install dependencies on this runner.
+      # Install dependencies.
       - name: Install dependencies
         run: npm ci
 
-      # Generate the production Next.js build.
+      # Generate production build.
       - name: Production build
         run: npm run build
 
-      # Inspect the output before uploading it.
-      # This helps debug missing build directories.
-      - name: Inspect build output
+      # Debug the actual build output location.
+      - name: Debug Next.js build output
         run: |
-          echo "Current directory:"
+          echo "========== CURRENT DIRECTORY =========="
           pwd
 
-          echo "Root files:"
+          echo "========== ROOT FILES =========="
           ls -la
 
-          echo "Next.js build directory:"
-          ls -la .next || true
+          echo "========== PACKAGE SCRIPTS =========="
+          npm run
 
-          echo "Static export directory:"
-          ls -la out || true
+          echo "========== FIND NEXT CONFIG =========="
+          find . -maxdepth 4 -name "next.config.*" -print
 
-      # Upload the generated build output.
-      # This makes it available to other jobs.
+          echo "========== FIND BUILD DIRECTORIES =========="
+          find . -maxdepth 5 -type d \( \
+            -name ".next" -o \
+            -name "out" -o \
+            -name "build" \
+          \) -print
+
+          echo "========== NEXT CONFIG CONTENT =========="
+          for file in $(find . -maxdepth 4 -name "next.config.*"); do
+            echo "File: $file"
+            cat "$file"
+          done
+
+      # Upload Next.js build output.
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -107,29 +115,27 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # -----------------------------------------
+  # =========================================
   # Stage 3: Deploy application
-  # Runs only after a successful build.
-  # Deploy is skipped for pull requests.
-  # -----------------------------------------
+  # =========================================
   deploy:
     name: Deploy
     runs-on: ubuntu-latest
     needs: build
 
-    # Only deploy when code is pushed to master.
+    # Deploy only on pushes to master, never on PRs.
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
 
     steps:
-      # Download the artifact produced by the build job.
-      # Jobs use separate runners, so artifacts are needed
-      # to transfer files between them.
+      # Download the artifact from the build job.
       - name: Download build artifacts
         uses: actions/download-artifact@v4
         with:
           name: build
           path: .next/
 
-      # Verify that the artifact was downloaded.
+      # Verify downloaded files.
       - name: Inspect downloaded artifact
-        run: ls -la .next/
+        run: |
+          echo "========== DOWNLOADED ARTIFACT =========="
+          ls -la .next/
