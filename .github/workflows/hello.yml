@@ -3,7 +3,8 @@ name: Hello CI
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches:
+      - main
 
 jobs:
   hello:
@@ -11,10 +12,13 @@ jobs:
 
     steps:
       - name: Print message
-        run: echo "Hello from GitHub Actions!"
+        run: |
+          echo "Hello from GitHub Actions!"
 
       - name: Print branch
-        run: echo "Branch: $GITHUB_REF"
+        run: |
+          echo "Branch: $GITHUB_REF"
 
       - name: Print commit
-        run: echo "Commit: $GITHUB_SHA"
+        run: |
+          echo "Commit: $GITHUB_SHA"
